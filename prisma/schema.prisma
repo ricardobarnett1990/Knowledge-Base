@@ -1,0 +1,86 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Scorecard {
+  id          String     @id @default(cuid())
+  title       String
+  description String?
+  status      String     @default("draft") // draft | published
+  slug        String     @unique
+  theme       String     @default("blue") // blue | green | purple | orange
+  leadCapture Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  questions   Question[]
+  responses   Response[]
+  ranges      ResultRange[]
+
+  @@map("scorecards")
+}
+
+model Question {
+  id          String   @id @default(cuid())
+  scorecardId String
+  text        String
+  order       Int
+  category    String?  // For category-based scoring (e.g., "Lead Generation")
+
+  scorecard   Scorecard @relation(fields: [scorecardId], references: [id], onDelete: Cascade)
+  options     Option[]
+
+  @@map("questions")
+}
+
+model Option {
+  id         String   @id @default(cuid())
+  questionId String
+  text       String
+  points     Int      @default(0)
+  order      Int
+
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@map("options")
+}
+
+model ResultRange {
+  id          String    @id @default(cuid())
+  scorecardId String
+  min         Int
+  max         Int
+  title       String
+  description String
+  color       String    @default("blue") // red | orange | yellow | green | blue
+
+  scorecard   Scorecard @relation(fields: [scorecardId], references: [id], onDelete: Cascade)
+
+  @@map("result_ranges")
+}
+
+model Response {
+  id          String   @id @default(cuid())
+  scorecardId String
+  email       String?
+  firstName   String?
+  lastName    String?
+  company     String?
+  phone       String?
+  answers     String   // JSON: { questionId: optionId }
+  totalScore  Int
+  maxScore    Int
+  percentage  Float
+  tier        String   // The result range title they landed in
+  categoryScores String? // JSON: { category: { score, max, percentage } }
+  completedAt DateTime @default(now())
+
+  scorecard   Scorecard @relation(fields: [scorecardId], references: [id], onDelete: Cascade)
+
+  @@map("responses")
+}
